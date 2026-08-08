@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#08080d" media="(prefers-color-scheme: dark)">
+  <title>Evidence Verifier · Monitory</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f6f6f9;
+      --foreground: #0f0f16;
+      --card: #ffffff;
+      --secondary: #ececf2;
+      --muted-foreground: #66667a;
+      --border: #dedee8;
+      --purple: #7c3aed;
+      --purple-light: #a78bfa;
+      --purple-wash: rgba(124, 58, 237, .07);
+      --green: #059669;
+      --green-wash: rgba(5, 150, 105, .09);
+      --amber: #d97706;
+      --amber-wash: rgba(217, 119, 6, .09);
+      --red: #dc2626;
+      --red-wash: rgba(220, 38, 38, .09);
+      --shadow: 0 16px 48px rgba(15, 15, 22, .07);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      min-width: 320px;
+      background: var(--background);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(circle at 72% -12%, var(--purple-wash), transparent 31rem),
+        var(--background);
+      color: var(--foreground);
+    }
+
+    button, input { font: inherit; }
+
+    .shell { min-height: 100vh; }
+
+    .topbar {
+      height: 64px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--background) 88%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .topbar-inner {
+      width: min(1000px, calc(100% - 40px));
+      height: 100%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      color: var(--foreground);
+      text-decoration: none;
+    }
+
+    .brand img { width: 29px; height: 29px; flex: none; }
+
+    .wordmark {
+      font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -.025em;
+    }
+
+    .wordmark i {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--purple), var(--purple-light));
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    .local-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .local-badge svg { width: 13px; height: 13px; color: var(--green); }
+
+    main {
+      width: min(900px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: clamp(54px, 8vw, 88px) 0 52px;
+    }
+
+    .eyebrow, .micro {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .16em;
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--muted-foreground);
+      font-size: 10px;
+    }
+
+    h1, h2 {
+      font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -.035em;
+    }
+
+    h1 {
+      max-width: 680px;
+      margin: 10px 0 0;
+      font-size: clamp(36px, 6vw, 58px);
+      line-height: 1.02;
+      font-weight: 800;
+    }
+
+    .intro {
+      max-width: 650px;
+      margin: 18px 0 30px;
+      color: var(--muted-foreground);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .drop {
+      position: relative;
+      display: grid;
+      min-height: 220px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px dashed color-mix(in srgb, var(--muted-foreground) 48%, transparent);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      cursor: pointer;
+      text-align: center;
+      transition: border-color .16s, background .16s, box-shadow .16s;
+    }
+
+    .drop:hover, .drop.over, .drop:focus-within {
+      border-color: var(--purple);
+      background: color-mix(in srgb, var(--card) 94%, var(--purple) 6%);
+      box-shadow: 0 0 0 3px var(--purple-wash);
+    }
+
+    .drop input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+    }
+
+    .drop-content { padding: 32px 20px; }
+
+    .upload-icon {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 15px;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--secondary);
+      color: var(--purple);
+    }
+
+    .upload-icon svg { width: 20px; height: 20px; }
+    .drop strong { display: block; font-size: 14px; font-weight: 700; }
+    .drop small { display: block; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
+
+    .privacy-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin: 13px 2px 0;
+      color: var(--muted-foreground);
+      font-size: 11px;
+    }
+
+    .privacy-row span { display: inline-flex; align-items: center; gap: 6px; }
+    .privacy-row svg { width: 13px; height: 13px; color: var(--green); }
+
+    .result { display: none; margin-top: 24px; scroll-margin-top: 24px; }
+
+    .summary {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .status-icon {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: none;
+      place-items: center;
+      border-radius: 50%;
+    }
+
+    .status-icon svg { width: 20px; height: 20px; }
+    .summary.good .status-icon { background: var(--green-wash); color: var(--green); }
+    .summary.note .status-icon { background: var(--amber-wash); color: var(--amber); }
+    .summary.bad .status-icon { background: var(--red-wash); color: var(--red); }
+    .summary-copy { min-width: 0; flex: 1; }
+    .summary h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+    .summary p { margin: 5px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+
+    .pill {
+      flex: none;
+      padding: 6px 9px;
+      border: 1px solid;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .pill.good { border-color: color-mix(in srgb, var(--green) 35%, transparent); background: var(--green-wash); color: var(--green); }
+    .pill.note { border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: var(--amber-wash); color: var(--amber); }
+    .pill.bad { border-color: color-mix(in srgb, var(--red) 35%, transparent); background: var(--red-wash); color: var(--red); }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: dense;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .meta div { min-width: 0; padding: 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+    .meta .meta-wide { grid-column: 1 / -1; }
+    .meta span { display: block; margin-bottom: 7px; color: var(--muted-foreground); font-size: 9px; }
+    .meta b { display: block; overflow-wrap: anywhere; font-size: 12px; font-weight: 650; }
+    .meta a, .record-body a { color: inherit; text-decoration-color: var(--border); text-underline-offset: 3px; }
+
+    .checks {
+      overflow: hidden;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+    }
+
+    .checks-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .checks-head h3 { margin: 0; font-size: 12px; font-weight: 700; }
+    .checks-head span { color: var(--muted-foreground); font-size: 10px; }
+    .checks-list { display: block; }
+
+    .check {
+      display: grid;
+      grid-template-columns: 24px minmax(130px, 180px) 1fr;
+      gap: 12px;
+      align-items: center;
+      min-height: 55px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .check:last-child { border-bottom: 0; }
+
+    .check-icon {
+      display: grid;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 12px;
+      font-style: normal;
+      font-weight: 800;
+    }
+
+    .check-icon.pass { background: var(--green-wash); color: var(--green); }
+    .check-icon.fail { background: var(--red-wash); color: var(--red); }
+    .check-icon.warn { background: var(--amber-wash); color: var(--amber); }
+    .name { font-size: 12px; font-weight: 700; }
+    .detail { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+
+    .records { display: none; margin-top: 20px; }
+    .records.visible { display: block; }
+    .records-head, .records-nav { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .records-head h3 { margin: 0; font-size: 15px; }
+    .records-head p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 11px; }
+    .records-list { display: grid; gap: 8px; margin-top: 12px; }
+    .record { overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--card); }
+    .record summary { display: flex; align-items: center; gap: 11px; padding: 13px 15px; cursor: pointer; list-style: none; }
+    .record summary::-webkit-details-marker { display: none; }
+    .record-mark { width: 20px; height: 20px; display: grid; flex: none; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 800; }
+    .record-mark.pass { color: var(--green); background: var(--green-wash); }
+    .record-mark.warn { color: var(--amber); background: var(--amber-wash); }
+    .record-mark.fail { color: var(--red); background: var(--red-wash); }
+    .record-title { min-width: 0; flex: 1; }
+    .record-title b, .record-title small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .record-title b { font-size: 12px; }
+    .record-title small { margin-top: 3px; color: var(--muted-foreground); font-size: 10px; }
+    .record-status { font-size: 10px; font-weight: 800; }
+    .record-status.pass { color: var(--green); }
+    .record-status.warn { color: var(--amber); }
+    .record-status.fail { color: var(--red); }
+    .record-note { display: inline-flex; width: fit-content; margin-top: 6px; padding: 3px 6px; border-radius: 999px; background: var(--amber-wash); color: var(--amber); font-size: 9px; font-style: normal; font-weight: 800; }
+    .record-body { display: grid; gap: 13px; padding: 15px; border-top: 1px solid var(--border); }
+    .record-identity { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .record-identity span { display: block; margin-bottom: 5px; color: var(--muted-foreground); font-size: 9px; }
+    .record-identity b { display: block; overflow-wrap: anywhere; font-size: 11px; }
+    .record-notes { display: grid; gap: 8px; }
+    .record-note-detail { padding: 11px; border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--border)); background: var(--amber-wash); }
+    .record-note-detail b { display: block; color: var(--foreground); font-size: 10px; }
+    .record-note-detail p { margin: 5px 0 0; color: var(--muted-foreground); font-size: 10px; line-height: 1.55; }
+    .values-label { margin: 0 0 6px; font-size: 10px; font-weight: 800; }
+    .values { max-height: 300px; margin: 0; overflow: auto; padding: 11px; background: var(--secondary); font: 10px/1.55 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .records-nav { margin-top: 12px; }
+    .records-nav button { min-height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--foreground); cursor: pointer; font-size: 11px; font-weight: 700; }
+    .records-nav button:disabled { cursor: default; opacity: .45; }
+    .records-nav span { color: var(--muted-foreground); font-size: 10px; }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted-foreground);
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #08080d;
+        --foreground: #ededf2;
+        --card: #0e0e15;
+        --secondary: #17171f;
+        --muted-foreground: #9899ac;
+        --border: #232330;
+        --purple: #a78bfa;
+        --purple-light: #c4b5fd;
+        --purple-wash: rgba(167, 139, 250, .09);
+        --green: #34d399;
+        --green-wash: rgba(52, 211, 153, .1);
+        --amber: #fbbf24;
+        --amber-wash: rgba(251, 191, 36, .1);
+        --red: #f87171;
+        --red-wash: rgba(248, 113, 113, .1);
+        --shadow: 0 18px 54px rgba(0, 0, 0, .24);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .check { grid-template-columns: 24px 1fr; align-items: start; }
+      .detail { grid-column: 2; margin-top: -5px; }
+    }
+
+    @media (max-width: 480px) {
+      .topbar-inner, main { width: min(100% - 28px, 900px); }
+      main { padding-top: 42px; }
+      .local-badge span { display: none; }
+      .local-badge { padding: 0 7px; }
+      .summary { align-items: flex-start; }
+      .pill { margin-left: auto; }
+      .status-icon { display: none; }
+      .meta { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="/logo.svg" alt="">
+          <span class="wordmark">Monitory<i>.</i></span>
+        </div>
+        <div class="local-badge" title="Verification runs only on this computer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3v8Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Local verification</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section aria-labelledby="page-title">
+        <p class="eyebrow">Evidence verifier</p>
+        <h1 id="page-title">Verify that a scan is intact.</h1>
+        <p class="intro">Open one Monitory evidence file or a signed history snapshot. The verifier checks each scan, the signed history boundaries and every included independent proof.</p>
+      </section>
+
+      <label class="drop" id="drop">
+        <input id="file" type="file" accept=".monitory,.zip,.jsonl,application/zip,application/vnd.monitory.evidence+json,application/json,application/x-ndjson">
+        <span class="drop-content">
+          <span class="upload-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+          </span>
+          <strong id="drop-title">Drop evidence or a history archive here</strong>
+          <small id="drop-copy">.monitory, .zip and extracted .jsonl histories are supported</small>
+        </span>
+      </label>
+
+      <div class="privacy-row" aria-label="Privacy details">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>File checked on this device</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>No file upload</span>
+      </div>
+
+      <section class="result" id="result" aria-live="polite">
+        <div class="summary" id="summary">
+          <div class="status-icon" id="status-icon" aria-hidden="true"></div>
+          <div class="summary-copy"><h2 id="title"></h2><p id="subtitle"></p></div>
+          <div class="pill" id="pill"></div>
+        </div>
+        <div class="meta" id="meta"></div>
+        <div class="checks">
+          <div class="checks-head"><h3>Verification checks</h3><span id="check-count"></span></div>
+          <div class="checks-list" id="checks"></div>
+        </div>
+        <div class="records" id="records">
+          <div class="records-head"><div><h3>Verified scans</h3><p>Each scan was decoded and checked individually.</p></div><span class="micro" id="record-range"></span></div>
+          <div class="records-list" id="records-list"></div>
+          <div class="records-nav"><button id="records-prev" type="button">Previous</button><span id="records-page"></span><button id="records-next" type="button">Next</button></div>
+        </div>
+      </section>
+
+      <footer>Monitory Evidence Verifier checks the file locally. The file and its scan contents never leave this computer.</footer>
+    </main>
+  </div>
+
+  <script>
+    const file = document.querySelector('#file')
+    const drop = document.querySelector('#drop')
+    const dropTitle = document.querySelector('#drop-title')
+    const dropCopy = document.querySelector('#drop-copy')
+    const result = document.querySelector('#result')
+    const recordsSection = document.querySelector('#records')
+    const recordsList = document.querySelector('#records-list')
+    const recordsPerPage = 25
+    let verifiedRecords = []
+    let recordsPage = 1
+    const esc = (value) => String(value ?? 'Not available').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))
+    const targetEntries = (scanner) => Object.entries(scanner?.target || {}).filter(([, value]) => value != null && String(value).trim())
+    const targetSummary = (scanner) => {
+      const entries = targetEntries(scanner)
+      const preferred = ['username', 'userId', 'userid', 'id', 'url', 'link', 'profileUrl', 'steamId']
+      for (const key of preferred) {
+        const found = entries.find(([name]) => name.toLowerCase() === key.toLowerCase())
+        if (found) return String(found[1])
+      }
+      return entries.length ? String(entries[0][1]) : 'Target not recorded'
+    }
+    const jsonValue = (value) => esc(value == null ? 'No values recorded' : JSON.stringify(value, null, 2))
+    const identityValue = (value) => /^https?:\/\//i.test(String(value || ''))
+      ? `<a href="${esc(value)}" target="_blank" rel="noopener noreferrer">${esc(value)}</a>`
+      : esc(value)
+    const statusIcon = (valid) => valid
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 4 4L19 6"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 6 12 12M18 6 6 18"/></svg>'
+
+    function renderRecords() {
+      if (!verifiedRecords.length) {
+        recordsSection.classList.remove('visible')
+        return
+      }
+      const pages = Math.max(1, Math.ceil(verifiedRecords.length / recordsPerPage))
+      recordsPage = Math.min(Math.max(1, recordsPage), pages)
+      const start = (recordsPage - 1) * recordsPerPage
+      const rows = verifiedRecords.slice(start, start + recordsPerPage)
+      recordsList.innerHTML = rows.map((record, index) => {
+        const sequence = record.manifest?.sequence || start + index + 1
+        const scanner = record.scanner || {}
+        const scan = record.scan || {}
+        const captured = scan.capturedAt ? new Date(scan.capturedAt).toLocaleString() : 'Time not recorded'
+        const activity = scan.isError ? 'Scan error' : scan.isChange ? 'Change recorded' : 'No change'
+        const recordChecks = Array.isArray(record.checks) ? record.checks : []
+        const failures = recordChecks.filter((check) => check.status === 'fail')
+        const notes = recordChecks.filter((check) => check.status === 'warn')
+        const timestampNote = notes.find((check) => check.name === 'Timestamp receipt' || check.name === 'Independent timestamp' || check.name === 'Capture time relation')
+        const noteLabel = timestampNote
+          ? timestampNote.name === 'Capture time relation' ? 'Timestamp delay'
+            : timestampNote.detail.includes('scheduled to retry') ? 'Timestamp retrying'
+            : timestampNote.detail.includes('configured without') ? 'No independent timestamp'
+              : timestampNote.detail.includes('waiting') || timestampNote.detail.includes('not yet') ? 'Timestamp pending'
+                : 'Timestamp unavailable'
+          : notes.length ? 'Verification note' : ''
+        const rowStatus = !record.valid ? 'fail' : notes.length ? 'warn' : 'pass'
+        const rowMark = rowStatus === 'fail' ? '×' : rowStatus === 'warn' ? '!' : '✓'
+        const rowLabel = rowStatus === 'fail' ? 'Failed' : rowStatus === 'warn' ? 'Verified with note' : 'Verified'
+        const noteDetails = notes.length ? `<div class="record-notes"><p class="values-label">Verification notes</p>${notes.map((note) => `<div class="record-note-detail"><b>${esc(note.name)}</b><p>${esc(note.detail)}</p></div>`).join('')}</div>` : ''
+        return `<details class="record"><summary><i class="record-mark ${rowStatus}">${rowMark}</i><span class="record-title"><b>Scan ${esc(sequence)}: ${esc(targetSummary(scanner))}</b><small>${esc(captured)} · ${esc(activity)}</small>${noteLabel ? `<em class="record-note">${esc(noteLabel)}</em>` : ''}</span><span class="record-status ${rowStatus}">${rowLabel}</span></summary><div class="record-body"><div class="record-identity"><div><span class="micro">Scanner ID</span><b>${esc(scanner.id)}</b></div><div><span class="micro">Target</span><b>${identityValue(targetSummary(scanner))}</b></div></div>${noteDetails}${failures.length ? `<div><p class="values-label">Failed checks</p><pre class="values">${jsonValue(failures)}</pre></div>` : ''}<div><p class="values-label">State</p><pre class="values">${jsonValue(scan.state)}</pre></div><div><p class="values-label">Changed fields</p><pre class="values">${jsonValue(scan.changedFields)}</pre></div><div><p class="values-label">Items</p><pre class="values">${jsonValue(scan.items)}</pre></div></div></details>`
+      }).join('')
+      document.querySelector('#record-range').textContent = `${start + 1}-${Math.min(start + recordsPerPage, verifiedRecords.length)} of ${verifiedRecords.length}`
+      document.querySelector('#records-page').textContent = `Page ${recordsPage} of ${pages}`
+      document.querySelector('#records-prev').disabled = recordsPage === 1
+      document.querySelector('#records-next').disabled = recordsPage === pages
+      recordsSection.classList.add('visible')
+    }
+
+    document.querySelector('#records-prev').addEventListener('click', () => { recordsPage--; renderRecords() })
+    document.querySelector('#records-next').addEventListener('click', () => { recordsPage++; renderRecords() })
+
+    async function run(selectedFile) {
+      dropTitle.textContent = `Checking ${selectedFile.name}…`
+      dropCopy.textContent = 'Verification stays on this device'
+      try {
+        const response = await fetch('/check', { method: 'POST', body: selectedFile })
+        if (!response.ok) throw new Error('The file could not be checked')
+        const data = await response.json()
+        const checks = Array.isArray(data.checks) ? data.checks : []
+        const warnings = checks.filter((check) => check.status === 'warn').length
+        const independentlyTimestamped = checks.some((check) => check.name === 'Timestamp receipt' && check.status === 'pass')
+        const isArchive = data.archive === true
+        const summary = document.querySelector('#summary')
+        const pill = document.querySelector('#pill')
+
+        const resultStatus = data.valid ? warnings > 0 ? 'note' : 'good' : 'bad'
+        summary.className = `summary ${resultStatus}`
+        document.querySelector('#status-icon').innerHTML = statusIcon(data.valid)
+        pill.textContent = data.valid ? warnings > 0 ? 'Verified with notes' : 'Verified' : 'Failed'
+        pill.className = `pill ${resultStatus}`
+        document.querySelector('#title').textContent = data.valid
+          ? isArchive ? 'Evidence history is intact' : 'Evidence is intact'
+          : isArchive ? 'History verification failed' : 'Verification failed'
+        document.querySelector('#subtitle').textContent = data.valid
+          ? isArchive
+            ? `${Number(data.recordCount || 0).toLocaleString()} records match the Monitory-signed history snapshot${warnings > 0 ? ', with notes below' : ''}.`
+            : independentlyTimestamped
+              ? 'The scan is unchanged and its trusted timestamp is valid.'
+              : warnings > 0
+                ? 'The scan is unchanged. Review the verification note below.'
+                : 'All integrity checks passed.'
+          : isArchive
+            ? 'A record, chain link or independent proof did not match.'
+            : 'One or more integrity checks did not match.'
+
+        const manifest = data.manifest || {}
+        const scanner = isArchive ? (data.scanner || {}) : (data.scan?.scanner || {})
+        const verification = independentlyTimestamped
+          ? 'Trusted timestamp verified'
+          : data.timestamp
+            ? 'Independent timestamp pending'
+            : 'File integrity only'
+        const targetMetadata = targetEntries(scanner).map(([key, value]) => [key, String(value)])
+        const metadata = isArchive
+          ? [
+              ['Scanner', scanner.module || data.module],
+              ['Scanner ID', scanner.id || data.scannerId],
+              ...(targetMetadata.length ? targetMetadata : [['Target', targetSummary(scanner)]]),
+              ['First record', data.firstCapturedAt ? new Date(data.firstCapturedAt).toLocaleString() : 'Not available'],
+              ['Latest record', data.lastCapturedAt ? new Date(data.lastCapturedAt).toLocaleString() : 'Not available'],
+              ['Records', Number(data.recordCount || 0).toLocaleString()],
+              ...(data.mediaIncluded ? [['Media verified', `${Number(data.mediaVerified || 0).toLocaleString()} of ${Number(data.mediaFiles || 0).toLocaleString()} files`]] : []),
+            ]
+          : [
+              ['Scanner', scanner.module || manifest.module],
+              ['Scanner ID', scanner.id || manifest.scannerId],
+              ...(targetMetadata.length ? targetMetadata : [['Target', targetSummary(scanner)]]),
+              ['Captured', manifest.capturedAt ? new Date(manifest.capturedAt).toLocaleString() : 'Not available'],
+              ['Record', manifest.sequence],
+              ['Verification', verification],
+            ]
+        document.querySelector('#meta').innerHTML = metadata.map(([label, value]) => `<div class="${label === 'Scanner ID' ? 'meta-wide' : ''}"><span class="micro">${esc(label)}</span><b>${identityValue(value)}</b></div>`).join('')
+
+        const marks = { pass: '✓', fail: '×', warn: '!' }
+        const reportedFailures = Array.isArray(data.failures)
+          ? data.failures.map((detail, index) => ({ name: `History issue ${index + 1}`, status: 'fail', detail }))
+          : []
+        const displayedChecks = [...checks, ...reportedFailures]
+        document.querySelector('#checks').innerHTML = displayedChecks.map((check) => {
+          const checkStatus = ['pass', 'fail', 'warn'].includes(check.status) ? check.status : 'warn'
+          return `<div class="check"><i class="check-icon ${checkStatus}">${marks[checkStatus]}</i><div class="name">${esc(check.name)}</div><div class="detail">${esc(check.detail)}</div></div>`
+        }).join('')
+        document.querySelector('#check-count').textContent = `${displayedChecks.length} check${displayedChecks.length === 1 ? '' : 's'}`
+        verifiedRecords = isArchive && Array.isArray(data.records) ? data.records : data.scan?.scan ? [{
+          valid: data.valid,
+          manifest,
+          scanner,
+          scan: data.scan.scan,
+          checks,
+        }] : []
+        recordsPage = 1
+        renderRecords()
+        result.style.display = 'block'
+        dropTitle.textContent = 'Check another file'
+        dropCopy.textContent = selectedFile.name
+        result.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } catch (error) {
+        result.style.display = 'none'
+        verifiedRecords = []
+        renderRecords()
+        dropTitle.textContent = 'Could not check this file'
+        dropCopy.textContent = error instanceof Error ? error.message : 'Choose another evidence file'
+      }
+    }
+
+    file.addEventListener('change', () => file.files[0] && run(file.files[0]))
+    for (const name of ['dragenter', 'dragover']) {
+      drop.addEventListener(name, (event) => { event.preventDefault(); drop.classList.add('over') })
+    }
+    for (const name of ['dragleave', 'drop']) {
+      drop.addEventListener(name, (event) => { event.preventDefault(); drop.classList.remove('over') })
+    }
+    drop.addEventListener('drop', (event) => event.dataTransfer.files[0] && run(event.dataTransfer.files[0]))
+  </script>
+</body>
+</html>
