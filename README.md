@@ -1,13 +1,13 @@
 # Monitory Evidence Checker
 
-[Monitory Evidence Checker](https://github.com/Scraping-Industries/monitory-evidence-checker) is an open-source, local verifier for Monitory evidence. It accepts individual `.monitory` files, evidence-history ZIP archives, and extracted `monitory-evidence-history.jsonl` files. Nothing is uploaded.
+Monitory Evidence Checker is an open-source, local verifier for Monitory evidence. It accepts individual `.monitory` files, evidence-history ZIP archives, and extracted `monitory-evidence-history.jsonl` files. Nothing is uploaded.
 
 It verifies:
 
-- scan, manifest, media, and history integrity using SHA-256
+- Scan, manifest, media, and history integrity using SHA-256
 - Post-quantum ML-DSA-65 signatures for new evidence and Ed25519 signatures for legacy evidence, against pinned Monitory public keys
 - Classical RFC 3161 timestamps, nonces, certificates, and capture-time relationships
-- signed history boundaries, record counts, scanner IDs, targets, and scan values
+- Signed history boundaries, record counts, scanner IDs, targets, and scan values
 
 Missing or delayed timestamps are reported without hiding which signature and integrity checks still pass. A timestamp proves when evidence existed, not what the monitored source showed. Evidence-only archives can be verified without media, but the checker reports that the media was not supplied.
 

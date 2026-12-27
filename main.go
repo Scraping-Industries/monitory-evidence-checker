@@ -183,11 +183,8 @@ type mediaIndexRecord struct {
 	Path     string `json:"path"`
 }
 
-// The current Monitory public signing-key fingerprint is pinned here so a
-// verifier built directly from the reviewed source has the same trust root as
-// an official release. Release builds may replace it with:
-// -ldflags "-X main.trustedMonitoryKeyFingerprints=<sha256>[,<sha256>...]"
-// Multiple values support deliberate key rotation and old evidence histories.
+// Public signing-key fingerprints trusted by the verifier. Keep previous keys here
+// after a rotation so older evidence can still be verified.
 const legacyMonitoryKeyFingerprint = "0119a1654ac41bb7f73978bed8d272cd7eea68b296429d398bd7f95a23836bdf"
 
 var trustedMonitoryKeyFingerprints = "4fa44649f6091cadd922b1911b644a18d5e35b4cd323f6c218c47bb65959d6ac"
