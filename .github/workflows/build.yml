@@ -21,7 +21,14 @@ jobs:
           go-version-file: go.mod
 
       - name: Require the public signing-key fingerprint
-        run: test -n "$MONITORY_KEY_FINGERPRINTS"
+        run: |
+          pattern='^[0-9a-fA-F]{64}(,[0-9a-fA-F]{64})*$'
+          if [[ ! "$MONITORY_KEY_FINGERPRINTS" =~ $pattern ]]; then
+            echo "Set MONITORY_SIGNING_KEY_FINGERPRINTS to the comma-separated production signing-key fingerprints." >&2
+            exit 1
+          fi
+
+      - run: go test ./...
 
       - name: Build release binaries
         run: |

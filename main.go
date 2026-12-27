@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"embed"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -24,6 +25,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
 //go:embed web/*
@@ -62,6 +65,7 @@ type pack struct {
 }
 
 type manifest struct {
+	Version              int     `json:"version"`
 	CapturedAt           string  `json:"capturedAt"`
 	Module               string  `json:"module"`
 	PayloadHash          string  `json:"payloadHash"`
@@ -189,11 +193,17 @@ type mediaIndexRecord struct {
 	Path     string `json:"path"`
 }
 
-// The current Monitory public signing-key fingerprint is pinned here
-var trustedMonitoryKeyFingerprints = "0119a1654ac41bb7f73978bed8d272cd7eea68b296429d398bd7f95a23836bdf"
+// The current Monitory public signing-key fingerprint is pinned here so a
+// verifier built directly from the reviewed source has the same trust root as
+// an official release. Release builds may replace it with:
+// -ldflags "-X main.trustedMonitoryKeyFingerprints=<sha256>[,<sha256>...]"
+// Multiple values support deliberate key rotation and old evidence histories.
+const legacyMonitoryKeyFingerprint = "0119a1654ac41bb7f73978bed8d272cd7eea68b296429d398bd7f95a23836bdf"
+
+var trustedMonitoryKeyFingerprints = "4fa44649f6091cadd922b1911b644a18d5e35b4cd323f6c218c47bb65959d6ac"
 
 func trustedMonitoryKeys() map[string]bool {
-	values := trustedMonitoryKeyFingerprints
+	values := legacyMonitoryKeyFingerprint + "," + trustedMonitoryKeyFingerprints
 	if runtimeValue := os.Getenv("MONITORY_TRUSTED_SIGNING_KEY_FINGERPRINTS"); runtimeValue != "" {
 		if values != "" {
 			values += ","
@@ -210,35 +220,82 @@ func trustedMonitoryKeys() map[string]bool {
 	return trusted
 }
 
-func verifyMonitorySignature(value *signature, digest []byte) string {
+func evidenceSignatureAlgorithm(version int) string {
+	if version == 2 {
+		return "ml-dsa-65"
+	}
+	return "ed25519"
+}
+
+func signatureLabel(version int) string {
+	if version == 2 {
+		return "ML-DSA-65 (post-quantum)"
+	}
+	return "Ed25519 (legacy)"
+}
+
+func verifyMLDSA65(publicDER, digest, signed []byte) bool {
+	var spki struct {
+		Algorithm algorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	rest, err := asn1.Unmarshal(publicDER, &spki)
+	oidMLDSA65 := asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 18}
+	if err != nil || len(rest) != 0 || !spki.Algorithm.Algorithm.Equal(oidMLDSA65) ||
+		len(spki.Algorithm.Parameters.FullBytes) != 0 || spki.PublicKey.BitLength != mldsa65.PublicKeySize*8 ||
+		len(signed) != mldsa65.SignatureSize {
+		return false
+	}
+	var key mldsa65.PublicKey
+	return key.UnmarshalBinary(spki.PublicKey.Bytes) == nil && mldsa65.Verify(&key, digest, nil, signed)
+}
+
+func verifyMonitorySignature(value *signature, digest []byte, version int) string {
 	if value == nil {
 		return "This record does not include a Monitory signature"
 	}
-	if value.Algorithm != "ed25519" {
-		return "The signature does not use the required Ed25519 algorithm"
+	if value.Algorithm != evidenceSignatureAlgorithm(version) {
+		return "The evidence version requires " + signatureLabel(version)
 	}
 	pubDER, publicKeyErr := base64.StdEncoding.DecodeString(value.PublicKey)
 	signed, signatureErr := base64.StdEncoding.DecodeString(value.Value)
-	key, parseErr := x509.ParsePKIXPublicKey(pubDER)
-	publicKey, ok := key.(ed25519.PublicKey)
-	if publicKeyErr != nil || signatureErr != nil || parseErr != nil || !ok || len(publicKey) != ed25519.PublicKeySize {
+	if publicKeyErr != nil || signatureErr != nil {
 		return "The digital signature is invalid"
 	}
 	fingerprint := hex.EncodeToString(sum(pubDER))
 	if value.KeyFingerprint == "" || !strings.EqualFold(value.KeyFingerprint, fingerprint) {
 		return "The signature key fingerprint is missing or does not match its public key"
 	}
-	if !ed25519.Verify(publicKey, digest, signed) {
-		return "The digital signature is invalid"
-	}
 	trusted := trustedMonitoryKeys()
-	if len(trusted) == 0 {
-		return "The trusted Monitory signature could not be confirmed"
-	}
 	if !trusted[fingerprint] {
-		return "The signature is valid but its key is not a trusted Monitory key"
+		return "The signature key is not a trusted Monitory key"
+	}
+	if version == 2 {
+		if !verifyMLDSA65(pubDER, digest, signed) {
+			return "The ML-DSA-65 signature is invalid"
+		}
+		return ""
+	}
+	key, err := x509.ParsePKIXPublicKey(pubDER)
+	publicKey, ok := key.(ed25519.PublicKey)
+	if err != nil || !ok || !ed25519.Verify(publicKey, digest, signed) {
+		return "The Ed25519 signature is invalid"
 	}
 	return ""
+}
+
+func evidenceTimestampImprint(p pack, digest []byte) []byte {
+	if p.Version == 1 || p.Record.Signature == nil {
+		return digest
+	}
+	key, _ := base64.StdEncoding.DecodeString(p.Record.Signature.PublicKey)
+	signed, _ := base64.StdEncoding.DecodeString(p.Record.Signature.Value)
+	imprint := sha256.New()
+	imprint.Write([]byte("monitory-evidence-timestamp-v2\x00"))
+	imprint.Write(digest)
+	imprint.Write(sum(key))
+	imprint.Write(sum(signed))
+	return imprint.Sum(nil)
 }
 
 func captureTimeRelation(capturedAt string, timestampTime time.Time) (string, string) {
@@ -315,7 +372,7 @@ func add(out *result, name, status, detail string) {
 func verify(data []byte) result {
 	out := result{Valid: true}
 	var p pack
-	if json.Unmarshal(data, &p) != nil || p.Format != "monitory-evidence" || p.Version != 1 {
+	if json.Unmarshal(data, &p) != nil || p.Format != "monitory-evidence" || (p.Version != 1 && p.Version != 2) {
 		add(&out, "File format", "fail", "This is not a supported Monitory evidence file")
 		return out
 	}
@@ -330,6 +387,8 @@ func verify(data []byte) result {
 	manifestReadable := json.Unmarshal([]byte(p.Record.Manifest), &out.Manifest) == nil
 	if !manifestReadable {
 		add(&out, "Manifest data", "fail", "The manifest cannot be read")
+	} else if out.Manifest.Version != p.Version {
+		add(&out, "Manifest data", "fail", "The signed manifest version does not match the evidence file version")
 	} else if _, err := time.Parse(time.RFC3339Nano, out.Manifest.CapturedAt); err != nil {
 		add(&out, "Capture time", "fail", "The signed capturedAt value is not a valid RFC 3339 timestamp")
 	}
@@ -368,10 +427,10 @@ func verify(data []byte) result {
 		add(&out, "Scan binding", "pass", "The scanner ID, platform, result ID and capture time all belong to this evidence record")
 	}
 
-	if detail := verifyMonitorySignature(p.Record.Signature, mh); detail != "" {
+	if detail := verifyMonitorySignature(p.Record.Signature, mh, p.Version); detail != "" {
 		add(&out, "Monitory signature", "fail", detail)
 	} else {
-		add(&out, "Monitory signature", "pass", "Monitory's digital signature is valid and matches the public key pinned in this verifier")
+		add(&out, "Monitory signature", "pass", "Monitory's "+signatureLabel(p.Version)+" signature is valid and matches a pinned public key")
 	}
 
 	if p.Timestamp == nil {
@@ -388,7 +447,7 @@ func verify(data []byte) result {
 		if requestOK && p.Timestamp.Receipt != nil {
 			receipt, decodeErr := base64.StdEncoding.DecodeString(*p.Timestamp.Receipt)
 			if decodeErr == nil {
-				timestampTime, _, timestampErr = verifyRFC3161(request, receipt, mh)
+				timestampTime, _, timestampErr = verifyRFC3161(request, receipt, evidenceTimestampImprint(p, mh))
 				receiptOK = timestampErr == nil
 			}
 		}
@@ -441,10 +500,10 @@ func readHistoryCommitment(header historyHeader) (historyCommitmentManifest, str
 		return manifest, "The signed history boundary manifest was changed"
 	}
 	if json.Unmarshal([]byte(header.Commitment.Manifest), &manifest) != nil ||
-		manifest.Format != "monitory-evidence-history-commitment" || manifest.Version != 1 {
+		manifest.Format != "monitory-evidence-history-commitment" || (manifest.Version != 1 && manifest.Version != 2) {
 		return manifest, "The signed history boundary cannot be read"
 	}
-	if detail := verifyMonitorySignature(header.Commitment.Signature, digest); detail != "" {
+	if detail := verifyMonitorySignature(header.Commitment.Signature, digest, manifest.Version); detail != "" {
 		return manifest, "The signed history boundary is invalid: " + detail
 	}
 	if manifest.RecordCount < 1 || manifest.FirstSequence < 1 || manifest.LastSequence < manifest.FirstSequence ||
@@ -648,7 +707,7 @@ func verifyHistory(reader io.Reader) result {
 		appendFailure(&out, boundaryFailure)
 		add(&out, "Signed history boundary", "fail", boundaryFailure)
 	} else {
-		add(&out, "Signed history boundary", "pass", fmt.Sprintf("Monitory signed this export as records %d through %d with %d records. Removing records from either end or changing the declared count breaks this check", firstSequence, lastSequence, out.RecordCount))
+		add(&out, "Signed history boundary", "pass", fmt.Sprintf("Monitory signed this export using %s as records %d through %d with %d records. Removing records from either end or changing the declared count breaks this check", signatureLabel(committedBoundary.Version), firstSequence, lastSequence, out.RecordCount))
 	}
 	if timestampNotes > 0 {
 		reasons := make([]string, 0, 4)

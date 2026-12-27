@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f6f6f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#08080d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#181a23" media="(prefers-color-scheme: dark)">
   <title>Evidence Verifier · Monitory</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <style>
@@ -41,7 +41,7 @@
       min-height: 100vh;
       margin: 0;
       background:
-        radial-gradient(circle at 72% -12%, var(--purple-wash), transparent 31rem),
+        radial-gradient(ellipse at 82% 10%, var(--purple-wash), transparent 44rem),
         var(--background);
       color: var(--foreground);
     }
@@ -59,7 +59,7 @@
     }
 
     .topbar-inner {
-      width: min(1000px, calc(100% - 40px));
+      width: min(1100px, calc(100% - 40px));
       height: 100%;
       margin: 0 auto;
       display: flex;
@@ -110,22 +110,36 @@
     .local-badge svg { width: 13px; height: 13px; color: var(--green); }
 
     main {
-      width: min(900px, calc(100% - 40px));
+      width: min(1100px, calc(100% - 40px));
       margin: 0 auto;
       padding: clamp(54px, 8vw, 88px) 0 52px;
     }
 
-    .eyebrow, .micro {
+    .micro {
       font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: .16em;
     }
 
-    .eyebrow {
-      margin: 0;
-      color: var(--muted-foreground);
-      font-size: 10px;
+    .checker-layout {
+      display: grid;
+      gap: clamp(24px, 5vw, 58px);
+      align-items: center;
+    }
+
+    .format-list { color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
+
+    @media (min-width: 760px) {
+      .checker-layout { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .checker-layout { animation: checker-appear .55s ease-out both; }
+      @keyframes checker-appear {
+        from { opacity: .7; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
     }
 
     h1, h2 {
@@ -143,7 +157,7 @@
 
     .intro {
       max-width: 650px;
-      margin: 18px 0 30px;
+      margin: 14px 0 12px;
       color: var(--muted-foreground);
       font-size: 15px;
       line-height: 1.65;
@@ -152,12 +166,13 @@
     .drop {
       position: relative;
       display: grid;
-      min-height: 220px;
+      min-height: 216px;
       place-items: center;
       overflow: hidden;
       border: 1px dashed color-mix(in srgb, var(--muted-foreground) 48%, transparent);
-      border-radius: 10px;
-      background: color-mix(in srgb, var(--card) 92%, transparent);
+      border-radius: 16px;
+      background: var(--card);
+      box-shadow: var(--shadow);
       cursor: pointer;
       text-align: center;
       transition: border-color .16s, background .16s, box-shadow .16s;
@@ -187,25 +202,13 @@
       place-items: center;
       border: 1px solid var(--border);
       border-radius: 9px;
-      background: var(--secondary);
+      background: var(--purple-wash);
       color: var(--purple);
     }
 
     .upload-icon svg { width: 20px; height: 20px; }
     .drop strong { display: block; font-size: 14px; font-weight: 700; }
     .drop small { display: block; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
-
-    .privacy-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 18px;
-      margin: 13px 2px 0;
-      color: var(--muted-foreground);
-      font-size: 11px;
-    }
-
-    .privacy-row span { display: inline-flex; align-items: center; gap: 6px; }
-    .privacy-row svg { width: 13px; height: 13px; color: var(--green); }
 
     .result { display: none; margin-top: 24px; scroll-margin-top: 24px; }
 
@@ -215,7 +218,7 @@
       gap: 16px;
       padding: 20px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 16px;
       background: var(--card);
       box-shadow: var(--shadow);
     }
@@ -270,7 +273,7 @@
       overflow: hidden;
       margin-top: 12px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 16px;
       background: var(--card);
     }
 
@@ -352,23 +355,45 @@
     .records-nav button:disabled { cursor: default; opacity: .45; }
     .records-nav span { color: var(--muted-foreground); font-size: 10px; }
 
-    footer {
-      margin-top: 36px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
+    .verification-info {
+      margin-top: 32px;
+    }
+
+    .verification-info h2 { margin: 0 0 14px; font-size: 20px; }
+
+    .verification-overview {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .verification-overview article,
+    .verification-note {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+    }
+
+    .verification-overview h3 { margin: 0; font-size: 14px; }
+    .verification-note { margin-top: 16px; }
+    .verification-note summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+
+    .verification-info p {
+      margin: 6px 0 0;
       color: var(--muted-foreground);
-      font-size: 10px;
+      font-size: 13px;
       line-height: 1.6;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --background: #08080d;
+        --background: #181a23;
         --foreground: #ededf2;
-        --card: #0e0e15;
-        --secondary: #17171f;
-        --muted-foreground: #9899ac;
-        --border: #232330;
+        --card: #222530;
+        --secondary: #2c303e;
+        --muted-foreground: #a7aec1;
+        --border: #3a4051;
         --purple: #a78bfa;
         --purple-light: #c4b5fd;
         --purple-wash: rgba(167, 139, 250, .09);
@@ -383,11 +408,13 @@
     }
 
     @media (max-width: 720px) {
+      .verification-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .check { grid-template-columns: 24px 1fr; align-items: start; }
       .detail { grid-column: 2; margin-top: -5px; }
     }
 
     @media (max-width: 480px) {
+      .verification-overview { grid-template-columns: minmax(0, 1fr); }
       .topbar-inner, main { width: min(100% - 28px, 900px); }
       main { padding-top: 42px; }
       .local-badge span { display: none; }
@@ -415,27 +442,23 @@
     </header>
 
     <main>
-      <section aria-labelledby="page-title">
-        <p class="eyebrow">Evidence verifier</p>
-        <h1 id="page-title">Verify that a scan is intact.</h1>
-        <p class="intro">Open one Monitory evidence file or a signed history snapshot. The verifier checks each scan, the signed history boundaries and every included independent proof.</p>
-      </section>
-
-      <label class="drop" id="drop">
-        <input id="file" type="file" accept=".monitory,.zip,.jsonl,application/zip,application/vnd.monitory.evidence+json,application/json,application/x-ndjson">
-        <span class="drop-content">
-          <span class="upload-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+      <section class="checker-layout" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">Verify Monitory evidence</h1>
+          <p class="intro">Check scan data, signatures and timestamps on this device. Your file stays here.</p>
+          <p class="format-list">ML-DSA-65 · Ed25519 · RFC 3161</p>
+        </div>
+        <label class="drop" id="drop">
+          <input id="file" type="file" accept=".monitory,.zip,.jsonl,application/zip,application/vnd.monitory.evidence+json,application/json,application/x-ndjson">
+          <span class="drop-content">
+            <span class="upload-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+            </span>
+            <strong id="drop-title">Choose or drop an evidence file</strong>
+            <small id="drop-copy">.monitory, ZIP or JSONL</small>
           </span>
-          <strong id="drop-title">Drop evidence or a history archive here</strong>
-          <small id="drop-copy">.monitory, .zip and extracted .jsonl histories are supported</small>
-        </span>
-      </label>
-
-      <div class="privacy-row" aria-label="Privacy details">
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>File checked on this device</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>No file upload</span>
-      </div>
+        </label>
+      </section>
 
       <section class="result" id="result" aria-live="polite">
         <div class="summary" id="summary">
@@ -449,13 +472,37 @@
           <div class="checks-list" id="checks"></div>
         </div>
         <div class="records" id="records">
-          <div class="records-head"><div><h3>Verified scans</h3><p>Each scan was decoded and checked individually.</p></div><span class="micro" id="record-range"></span></div>
+          <div class="records-head"><h3>Verified scans</h3><span class="micro" id="record-range"></span></div>
           <div class="records-list" id="records-list"></div>
           <div class="records-nav"><button id="records-prev" type="button">Previous</button><span id="records-page"></span><button id="records-next" type="button">Next</button></div>
         </div>
       </section>
 
-      <footer>Monitory Evidence Verifier checks the file locally. The file and its scan contents never leave this computer.</footer>
+      <section class="verification-info" aria-labelledby="verification-info-title">
+        <h2 id="verification-info-title">What gets checked</h2>
+        <div class="verification-overview">
+          <article>
+            <h3>Captured data</h3>
+            <p>Hashes confirm whether scan data and included files match the signed record.</p>
+          </article>
+          <article>
+            <h3>Monitory signatures</h3>
+            <p>Supports post-quantum ML-DSA-65 and legacy Ed25519 signatures.</p>
+          </article>
+          <article>
+            <h3>Independent timestamp</h3>
+            <p>Checks the RFC 3161 receipt and its link to the signed record.</p>
+          </article>
+          <article>
+            <h3>Exported history</h3>
+            <p>Checks every scan link and the signed boundaries of the export.</p>
+          </article>
+        </div>
+        <details class="verification-note">
+          <summary>What verification can tell you</summary>
+          <p>A valid timestamp shows when the signed proof existed. Source accuracy, the time of the original event, and any scans made after export are outside the scope of the check.</p>
+        </details>
+      </section>
     </main>
   </div>
 
@@ -533,7 +580,7 @@
 
     async function run(selectedFile) {
       dropTitle.textContent = `Checking ${selectedFile.name}…`
-      dropCopy.textContent = 'Verification stays on this device'
+      dropCopy.textContent = 'Checking locally'
       try {
         const response = await fetch('/check', { method: 'POST', body: selectedFile })
         if (!response.ok) throw new Error('The file could not be checked')
@@ -559,11 +606,11 @@
             : independentlyTimestamped
               ? 'The scan is unchanged and its trusted timestamp is valid.'
               : warnings > 0
-                ? 'The scan is unchanged. Review the verification note below.'
+                ? 'Review the verification notes.'
                 : 'All integrity checks passed.'
           : isArchive
-            ? 'A record, chain link or independent proof did not match.'
-            : 'One or more integrity checks did not match.'
+            ? 'Review the failed history checks.'
+            : 'Review the failed checks.'
 
         const manifest = data.manifest || {}
         const scanner = isArchive ? (data.scanner || {}) : (data.scan?.scanner || {})
@@ -615,7 +662,7 @@
         result.style.display = 'block'
         dropTitle.textContent = 'Check another file'
         dropCopy.textContent = selectedFile.name
-        result.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        result.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })
       } catch (error) {
         result.style.display = 'none'
         verifiedRecords = []
