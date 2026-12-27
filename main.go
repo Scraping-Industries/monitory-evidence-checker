@@ -8,29 +8,19 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
-	"embed"
 	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
-	"log"
-	"net"
-	"net/http"
 	"os"
-	"os/exec"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
-
-//go:embed web/*
-var site embed.FS
 
 type signature struct {
 	Algorithm      string `json:"algorithm"`
@@ -739,29 +729,26 @@ func verifyHistory(reader io.Reader) result {
 	return out
 }
 
-func verifyPath(path string) result {
-	file, err := os.Open(path)
-	if err != nil {
-		out := result{Valid: false}
-		add(&out, "File", "fail", "The evidence file could not be opened")
-		return out
-	}
+func verifyFile(file io.ReaderAt, size int64) result {
 	var magic [4]byte
-	_, _ = io.ReadFull(file, magic[:])
-	_ = file.Close()
+	_, _ = file.ReadAt(magic[:], 0)
 	if bytes.Equal(magic[:], []byte{'P', 'K', 0x03, 0x04}) {
-		return verifyArchivePath(path)
+		return verifyArchive(file, size)
 	}
-	if isRawHistoryPath(path) {
-		return verifyRawHistoryPath(path)
+	if isRawHistory(io.NewSectionReader(file, 0, size)) {
+		if size > maxArchiveFileBytes {
+			out := result{Valid: false, Archive: true}
+			add(&out, "Archive size", "fail", "The evidence history is too large")
+			return out
+		}
+		return verifyHistory(io.NewSectionReader(file, 0, size))
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.Size() > maxEvidenceFileBytes {
+	if size > maxEvidenceFileBytes {
 		out := result{Valid: false}
 		add(&out, "File", "fail", "The evidence file is too large")
 		return out
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(io.NewSectionReader(file, 0, size))
 	if err != nil {
 		out := result{Valid: false}
 		add(&out, "File", "fail", "The evidence file could not be read")
@@ -770,12 +757,7 @@ func verifyPath(path string) result {
 	return verify(data)
 }
 
-func isRawHistoryPath(path string) bool {
-	file, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer file.Close()
+func isRawHistory(file io.Reader) bool {
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 4<<10), 1<<20)
 	if !scanner.Scan() {
@@ -784,22 +766,6 @@ func isRawHistoryPath(path string) bool {
 	var header historyHeader
 	return json.Unmarshal(scanner.Bytes(), &header) == nil &&
 		header.Format == "monitory-evidence-history" && (header.Version == 1 || header.Version == 2)
-}
-
-func verifyRawHistoryPath(path string) result {
-	out := result{Valid: false, Archive: true}
-	info, err := os.Stat(path)
-	if err != nil || info.Size() > maxArchiveFileBytes {
-		add(&out, "Archive size", "fail", "The evidence history is too large")
-		return out
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		add(&out, "Archive format", "fail", "The evidence history could not be opened")
-		return out
-	}
-	defer file.Close()
-	return verifyHistory(io.LimitReader(file, maxArchiveFileBytes+1))
 }
 
 func parseMediaIndex(entry *zip.File) (mediaIndexHeader, map[string]mediaIndexRecord, error) {
@@ -950,14 +916,13 @@ func verifyArchiveMedia(files []*zip.File, out *result) {
 	}
 }
 
-func verifyArchivePath(path string) result {
-	archive, err := zip.OpenReader(path)
+func verifyArchive(file io.ReaderAt, size int64) result {
+	archive, err := zip.NewReader(file, size)
 	if err != nil {
 		out := result{Valid: false, Archive: true}
 		add(&out, "Archive format", "fail", "The ZIP archive could not be read")
 		return out
 	}
-	defer archive.Close()
 	for _, entry := range archive.File {
 		if entry.Name != historyEntryName {
 			continue
@@ -981,64 +946,4 @@ func verifyArchivePath(path string) result {
 	out := result{Valid: false, Archive: true}
 	add(&out, "Archive format", "fail", "The ZIP does not contain a Monitory evidence history")
 	return out
-}
-
-func open(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		cmd = exec.Command("xdg-open", url)
-	}
-	_ = cmd.Start()
-}
-
-func main() {
-	if len(os.Args) == 2 {
-		out := verifyPath(os.Args[1])
-		_ = json.NewEncoder(os.Stdout).Encode(out)
-		if !out.Valid {
-			os.Exit(1)
-		}
-		return
-	}
-	mux := http.NewServeMux()
-	web, _ := fs.Sub(site, "web")
-	mux.Handle("/", http.FileServer(http.FS(web)))
-	mux.HandleFunc("/check", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		temp, err := os.CreateTemp("", "monitory-evidence-*")
-		if err != nil {
-			http.Error(w, "could not prepare verification", http.StatusInternalServerError)
-			return
-		}
-		path := temp.Name()
-		defer os.Remove(path)
-		_, err = io.Copy(temp, http.MaxBytesReader(w, r.Body, maxArchiveFileBytes))
-		closeErr := temp.Close()
-		if err != nil || closeErr != nil {
-			http.Error(w, "file is too large or unreadable", http.StatusRequestEntityTooLarge)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(verifyPath(path))
-	})
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
-	}
-	url := "http://" + ln.Addr().String()
-	fmt.Println("Monitory Evidence Verifier")
-	fmt.Println(url)
-	go func() {
-		time.Sleep(300 * time.Millisecond)
-		open(url)
-	}()
-	log.Fatal(http.Serve(ln, mux))
 }

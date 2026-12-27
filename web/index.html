@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#f6f6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#181a23" media="(prefers-color-scheme: dark)">
   <title>Evidence Verifier · Monitory</title>
-  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:">
+  <link rel="icon" href="{{LOGO}}" type="image/svg+xml">
   <style>
     :root {
       color-scheme: light dark;
@@ -431,7 +432,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <img src="/logo.svg" alt="">
+          <img src="{{LOGO}}" alt="">
           <span class="wordmark">Monitory<i>.</i></span>
         </div>
         <div class="local-badge" title="Verification runs only on this computer">
@@ -506,7 +507,47 @@
     </main>
   </div>
 
+  <script type="text/plain" id="engine">{{ENGINE}}</script>
+  <script type="text/plain" id="runtime">{{RUNTIME}}</script>
+  <script type="text/plain" id="worker">
+    self.onmessage = async ({ data: { engine, file } }) => {
+      try {
+        const go = new Go()
+        const { instance } = await WebAssembly.instantiate(engine, go.importObject)
+        go.run(instance)
+        const reader = new FileReaderSync()
+        const read = (start, end) => new Uint8Array(reader.readAsArrayBuffer(file.slice(start, end)))
+        self.postMessage({ result: JSON.parse(self.monitoryVerify(read, file.size)) })
+      } catch {
+        self.postMessage({ error: 'The file could not be checked' })
+      }
+    }
+  </script>
   <script>
+    const embedded = (id) => document.getElementById(id).textContent
+    const workerUrl = URL.createObjectURL(new Blob([embedded('runtime'), embedded('worker')], { type: 'text/javascript' }))
+    let engine
+
+    async function loadEngine() {
+      const packed = Uint8Array.from(atob(embedded('engine')), (char) => char.charCodeAt(0))
+      return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    }
+
+    async function verify(file) {
+      engine ??= loadEngine()
+      const bytes = await engine
+      const worker = new Worker(workerUrl)
+      try {
+        return await new Promise((resolve, reject) => {
+          worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.result)
+          worker.onerror = () => reject(new Error('The file could not be checked'))
+          worker.postMessage({ engine: bytes, file })
+        })
+      } finally {
+        worker.terminate()
+      }
+    }
+
     const file = document.querySelector('#file')
     const drop = document.querySelector('#drop')
     const dropTitle = document.querySelector('#drop-title')
@@ -582,9 +623,7 @@
       dropTitle.textContent = `Checking ${selectedFile.name}…`
       dropCopy.textContent = 'Checking locally'
       try {
-        const response = await fetch('/check', { method: 'POST', body: selectedFile })
-        if (!response.ok) throw new Error('The file could not be checked')
-        const data = await response.json()
+        const data = await verify(selectedFile)
         const checks = Array.isArray(data.checks) ? data.checks : []
         const warnings = checks.filter((check) => check.status === 'warn').length
         const independentlyTimestamped = checks.some((check) => check.name === 'Timestamp receipt' && check.status === 'pass')

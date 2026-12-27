@@ -13,23 +13,26 @@ Missing or delayed timestamps are reported without hiding which signature and in
 
 ## Run
 
-Download a build from the [latest release](https://github.com/Scraping-Industries/monitory-evidence-checker/releases/latest), open it, and drop in an evidence file.
-
-For automated checks, pass a path. The verifier outputs JSON and exits non-zero when integrity checks fail:
-
-```sh
-monitory-verifier capture.monitory
-```
+Download `monitory-evidence-checker.html` from the [latest release](https://github.com/Scraping-Industries/monitory-evidence-checker/releases/latest), open it in a browser, and drop in an evidence file. It is a single page that works offline, and its security policy blocks network requests.
 
 ## Build
 
-Use Go 1.26 or newer. The legacy production Monitory public-key fingerprint and known FreeTSA certificate fingerprints are pinned in the source:
+Use Go 1.26 or newer. The page contains this verifier compiled to WebAssembly:
+
+```sh
+go run build_page.go
+```
+
+It is written to `dist/monitory-evidence-checker.html`.
+
+For automated checks, build the command-line version. It outputs JSON and exits non-zero when integrity checks fail:
 
 ```sh
 go build -trimpath -o monitory-verifier .
+monitory-verifier capture.monitory
 ```
 
-Official releases must set the repository variable `MONITORY_SIGNING_KEY_FINGERPRINTS` to the production ML-DSA-65 public-key fingerprint from `/api/evidenceCapabilities`. Keep previous production fingerprints in this comma-separated list during key rotation. For local builds you can supply the same public fingerprints via `MONITORY_TRUSTED_SIGNING_KEY_FINGERPRINTS`.
+The Monitory public-key fingerprints and known FreeTSA certificate fingerprints are pinned in the source. Keep previous Monitory fingerprints there during key rotation. For local builds you can trust more keys via `MONITORY_TRUSTED_SIGNING_KEY_FINGERPRINTS` on the command line.
 
 The verifier accepts version 1 (Ed25519) and version 2 (ML-DSA-65) evidence records. History ZIPs may contain both. A new history boundary uses ML-DSA-65 independently of the algorithms used by its individual records.
 
